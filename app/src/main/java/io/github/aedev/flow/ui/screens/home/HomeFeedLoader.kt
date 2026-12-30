@@ -184,7 +184,7 @@ internal class HomeFeedLoader(
 
                     // ── Wave 1: first queries + related lanes (see HomeFirstRound); subscriptions come from the store ──
                     val wave1QueryCount = session.discoveryQueries.size.coerceAtMost(firstSearches)
-                    val wave1Queries = (session.discoveryQueries.take(wave1QueryCount) + regionalDiscoveryQueries(region)).distinct()
+                    val wave1Queries = (session.discoveryQueries.shuffled().take(wave1QueryCount) + regionalDiscoveryQueries(region).shuffled()).distinct()
                     session.currentQueryIndex = wave1QueryCount
 
                     val results =
@@ -199,7 +199,7 @@ internal class HomeFeedLoader(
                                                         runCatching {
                                                             withTimeoutOrNull(
                                                                 HOME_SEARCH_TIMEOUT_MS,
-                                                            ) { session.searchPages.firstPage(query) }
+                                                            ) { if (forceRefresh) repository.searchVideoPage(query).getOrNull()?.first.orEmpty() else session.searchPages.firstPage(query) }
                                                         }.getOrNull().orEmpty()
                                                 }
                                             }.awaitAll()
@@ -430,9 +430,17 @@ internal class HomeFeedLoader(
                         cacheRelatedCandidates(lanes.bestRelated, lanes.relatedMetadata, renderedIds) +
                             cacheCandidates(FeedSource.DISCOVERY, lanes.bestDiscovery, renderedIds)
                     var visibleFeed = emptyList<Video>()
-                    val holdBack = session.cachedOnScreenIds != null
+                    val holdBack = session.cachedOnScreenIds != null && !forceRefresh
+                    val previousIds = uiState.value.videos.map { it.id }.toSet()
+                    if (forceRefresh) session.cachedOnScreenIds = null
                     uiState.update { state ->
                         visibleFeed = spacedMix.filterWatched(session.watchedVideoIds.value)
+                        if (forceRefresh) {
+                            val fresh = visibleFeed.filterWatched(session.watchedVideoIds.value).distinctBy { it.id }.filter { it.id !in previousIds }
+                            val diverse = fresh.groupBy { it.channelId }.values.map { it.shuffled() }.shuffled()
+                            val interleaved = (0 until (diverse.maxOfOrNull { it.size } ?: 0)).flatMap { index -> diverse.mapNotNull { it.getOrNull(index) } }
+                            visibleFeed = (interleaved + visibleFeed.shuffled()).distinctBy { it.id }.take(spacedMix.size.coerceAtLeast(20))
+                        }
                         val settled =
                             state.copy(
                                 isLoading = false,
