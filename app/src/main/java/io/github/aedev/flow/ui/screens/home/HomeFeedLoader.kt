@@ -184,7 +184,7 @@ internal class HomeFeedLoader(
 
                     // ── Wave 1: first queries + related lanes (see HomeFirstRound); subscriptions come from the store ──
                     val wave1QueryCount = session.discoveryQueries.size.coerceAtMost(firstSearches)
-                    val wave1Queries = session.discoveryQueries.take(wave1QueryCount)
+                    val wave1Queries = (session.discoveryQueries.take(wave1QueryCount) + regionalDiscoveryQueries(region)).distinct()
                     session.currentQueryIndex = wave1QueryCount
 
                     val results =
@@ -513,13 +513,27 @@ internal class HomeFeedLoader(
      * with Retry. A feed already on screen stays, still loading more, and the viewer is told the
      * refresh failed (#1317).
      */
+    private fun regionalDiscoveryQueries(region: String): List<String> {
+        val country = java.util.Locale("", region).getDisplayCountry(java.util.Locale.ENGLISH)
+        return if (region == "ID") listOf("video populer Indonesia", "musik Indonesia terbaru", "teknologi Indonesia", "sains edukasi", "kuliner dan wisata Indonesia")
+        else listOf("popular videos $country", "new music $country", "technology $country", "science education", "food and travel $country")
+    }
+
     private suspend fun settleWithoutFeed() {
         if (uiState.value.videos.isEmpty() && NetworkState.isOnline(appContext)) {
-            val locale = android.os.LocaleList.getDefault()[0]
-            val query = if (locale.language == "id") "video populer Indonesia" else "popular videos ${locale.getDisplayCountry(java.util.Locale.ENGLISH)}"
-            val fallback = withTimeoutOrNull(15_000L) {
-                repository.searchVideoPage(query).getOrNull()?.first.orEmpty()
-            }.orEmpty().filterWatched(session.watchedVideoIds.value).distinctBy { it.id }
+            val region = playerPreferences.trendingRegion.first()
+            val groups = supervisorScope {
+                regionalDiscoveryQueries(region).map { query ->
+                    async {
+                        withTimeoutOrNull(15_000L) {
+                            repository.searchVideoPage(query).getOrNull()?.first.orEmpty()
+                        }.orEmpty()
+                    }
+                }.awaitAll()
+            }
+            val fallback = (0 until (groups.maxOfOrNull { it.size } ?: 0))
+                .flatMap { index -> groups.mapNotNull { it.getOrNull(index) } }
+                .filterWatched(session.watchedVideoIds.value).distinctBy { it.id }
             if (fallback.isNotEmpty()) {
                 uiState.update { it.copy(videos = fallback, isLoading = false, isRefreshing = false, error = null, hasMorePages = false, isFlowFeed = true, lastRefreshTime = System.currentTimeMillis()) }
                 HomeFeedCache.update(fallback, uiState.value.shorts)
