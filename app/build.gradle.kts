@@ -60,8 +60,8 @@ android {
         applicationId = "com.bogelproject.yutupaja"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.0.0-beta1"
+        versionCode = 7
+        versionName = "1.0.0-beta2"
 
         buildConfigField("int", "NIGHTLY_RUN", "0")
         buildConfigField("String", "APP_LANGUAGE_TAGS", "\"${(listOf("en") + translatedLocaleTags()).joinToString(",")}\"")
