@@ -1,0 +1,30 @@
+name: Import YutupAja Beta 1
+on:
+  push:
+    paths:
+      - '.github/workflows/import-beta1.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify source
+        run: |
+          curl --fail --location --retry 3 'https://bogelproject.xyz/YutupAja-source-beta1.zip' -o "$RUNNER_TEMP/source.zip"
+          echo "7c12b6704fb84a421df7a97c8366005726f5eea04d9c1eb3fb474d50c42d8c0b  $RUNNER_TEMP/source.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/source.zip" -d "$RUNNER_TEMP/source"
+      - name: Import source
+        run: |
+          test -f "$RUNNER_TEMP/source/YutupAja/settings.gradle.kts"
+          rsync -a --exclude='.git/' "$RUNNER_TEMP/source/YutupAja/" ./
+          chmod +x gradlew
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .
+          if ! git diff --cached --quiet; then
+            git commit -m 'Import YutupAja 1.0.0 Beta 1'
+            git push origin HEAD:main
+          fi
