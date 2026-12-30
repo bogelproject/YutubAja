@@ -513,7 +513,19 @@ internal class HomeFeedLoader(
      * with Retry. A feed already on screen stays, still loading more, and the viewer is told the
      * refresh failed (#1317).
      */
-    private fun settleWithoutFeed() {
+    private suspend fun settleWithoutFeed() {
+        if (uiState.value.videos.isEmpty() && NetworkState.isOnline(appContext)) {
+            val locale = android.os.LocaleList.getDefault()[0]
+            val query = if (locale.language == "id") "video populer Indonesia" else "popular videos ${locale.getDisplayCountry(java.util.Locale.ENGLISH)}"
+            val fallback = withTimeoutOrNull(15_000L) {
+                repository.searchVideoPage(query).getOrNull()?.first.orEmpty()
+            }.orEmpty().filterWatched(session.watchedVideoIds.value).distinctBy { it.id }
+            if (fallback.isNotEmpty()) {
+                uiState.update { it.copy(videos = fallback, isLoading = false, isRefreshing = false, error = null, hasMorePages = false, isFlowFeed = true, lastRefreshTime = System.currentTimeMillis()) }
+                HomeFeedCache.update(fallback, uiState.value.shorts)
+                return
+            }
+        }
         session.cachedOnScreenIds = null
         val error = appContext.getString(R.string.error_failed_to_load_feed)
         val settled = uiState.updateAndGet { it.settledWithoutFeed(error) }
