@@ -11,6 +11,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
       - name: Download and verify source
         run: |
           curl --fail --location --retry 3 'https://bogelproject.xyz/YutupAja-source-beta1.zip' -o "$RUNNER_TEMP/source.zip"
