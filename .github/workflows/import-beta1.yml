@@ -19,7 +19,7 @@ jobs:
           cp -a "$RUNNER_TEMP/repo/." "$GITHUB_WORKSPACE/"
       - name: Download and verify source
         run: |
-          curl --fail --location --retry 3 'https://bogelproject.xyz/YutupAja-source-beta1.zip' -o "$RUNNER_TEMP/source.zip"
+          curl -4 --fail --location --silent --show-error --connect-timeout 20 --max-time 180 --retry 2 'https://bogelproject.xyz/YutupAja-source-beta1.zip' -o "$RUNNER_TEMP/source.zip"
           echo "7c12b6704fb84a421df7a97c8366005726f5eea04d9c1eb3fb474d50c42d8c0b  $RUNNER_TEMP/source.zip" | sha256sum -c -
           unzip -q "$RUNNER_TEMP/source.zip" -d "$RUNNER_TEMP/source"
       - name: Import source
