@@ -1,5 +1,6 @@
 package io.github.aedev.flow.ui.components.shared
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,7 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import io.github.aedev.flow.R
 
-private const val LOGO_ASPECT = 48f / 36f
+private const val LOGO_ASPECT = 1f
 
 /** The app's badge, drawn in theme colours so it follows every palette. Size it by width. */
 @Composable
@@ -21,17 +22,6 @@ fun FlowLogo(
     glyphColor: Color = MaterialTheme.colorScheme.onPrimary,
 ) {
     Box(modifier.aspectRatio(LOGO_ASPECT)) {
-        Icon(
-            painter = painterResource(R.drawable.ic_flow_badge_shape),
-            contentDescription = null,
-            tint = shapeColor,
-            modifier = Modifier.fillMaxSize(),
-        )
-        Icon(
-            painter = painterResource(R.drawable.ic_flow_badge_glyph),
-            contentDescription = null,
-            tint = glyphColor,
-            modifier = Modifier.fillMaxSize(),
-        )
+        Image(painter = painterResource(R.drawable.yutupaja_logo), contentDescription = null, modifier = Modifier.fillMaxSize())
     }
 }
