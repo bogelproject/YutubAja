@@ -10,16 +10,21 @@ jobs:
   import:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 0
+      - name: Clone repository with matching object format
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config --global credential.helper '!gh auth git-credential'
+          git clone --branch main --single-branch "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$RUNNER_TEMP/repo"
+          cp -a "$RUNNER_TEMP/repo/." "$GITHUB_WORKSPACE/"
       - name: Download and verify source
         run: |
           curl --fail --location --retry 3 'https://bogelproject.xyz/YutupAja-source-beta1.zip' -o "$RUNNER_TEMP/source.zip"
           echo "7c12b6704fb84a421df7a97c8366005726f5eea04d9c1eb3fb474d50c42d8c0b  $RUNNER_TEMP/source.zip" | sha256sum -c -
           unzip -q "$RUNNER_TEMP/source.zip" -d "$RUNNER_TEMP/source"
       - name: Import source
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           test -f "$RUNNER_TEMP/source/YutupAja/settings.gradle.kts"
           rsync -a --exclude='.git/' "$RUNNER_TEMP/source/YutupAja/" ./
