@@ -2568,7 +2568,7 @@ class PlayerPreferences(
     val trendingRegion: Flow<String> =
         context.devicePreferencesDataStore.data
             .map { preferences ->
-                preferences[DeviceKeys.TRENDING_REGION] ?: "US"
+                preferences[DeviceKeys.TRENDING_REGION] ?: android.os.LocaleList.getDefault()[0].country.ifBlank { java.util.Locale.getDefault().country }.ifBlank { "US" }
             }
 
     suspend fun setTrendingRegion(region: String) {
