@@ -4,6 +4,9 @@ on:
   push:
     paths:
       - '.github/workflows/beta-build.yml'
+concurrency:
+  group: yutupaja-beta-build
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:
@@ -50,6 +53,6 @@ jobs:
           ./gradlew :app:assembleGithubDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: YutupAja-Beta3-debug
+          name: YutupAja-Beta4-debug
           path: app/build/outputs/apk/github/debug/*.apk
           if-no-files-found: error
