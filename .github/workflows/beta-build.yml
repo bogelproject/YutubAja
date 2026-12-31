@@ -38,6 +38,15 @@ jobs:
             git commit -m "Add original YutupAja logo asset"
             git push origin HEAD:main
           fi
+      - name: Unify splash and legacy brand resources
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path('app/src/main/res/drawable')
+          xml = '<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/yutupaja_logo" android:inset="0dp" />\n'
+          for p in [root / 'ic_flow_logo.xml', root / 'ic_splash_logo.xml', *root.glob('splash_icon_*.xml')]:
+              p.write_text(xml)
+          PY
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -54,6 +63,6 @@ jobs:
           ./gradlew :app:assembleGithubDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: YutupAja-Beta5-debug
+          name: YutupAja-Beta6-debug
           path: app/build/outputs/apk/github/debug/*.apk
           if-no-files-found: error
