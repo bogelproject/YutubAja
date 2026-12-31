@@ -26,12 +26,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p app/src/main/res/drawable-nodpi
-          if [ ! -s app/src/main/res/drawable-nodpi/yutupaja_logo.png ] || [ "$(sha256sum app/src/main/res/drawable-nodpi/yutupaja_logo.png | cut -d ' ' -f1)" != "5071c7f5247fd909bd6e3c5918751006a58299072f5ac4b3fd81944dc4368a06" ]; then
+          if [ ! -s app/src/main/res/drawable-nodpi/yutupaja_logo.png ] || [ "$(sha256sum app/src/main/res/drawable-nodpi/yutupaja_logo.png | cut -d ' ' -f1)" != "99df66fe0ad6812f04a9b8b83a93aa2613d5a8727a4c711d7bc918667bc762bd" ]; then
             python3 -m venv "$RUNNER_TEMP/logo-env"
             "$RUNNER_TEMP/logo-env/bin/pip" install gdown==5.2.0
-            "$RUNNER_TEMP/logo-env/bin/gdown" 'https://drive.google.com/uc?id=1-GRbZ7p_YapBYA2ep6wtxO5ug8ylxYg6' -O app/src/main/res/drawable-nodpi/yutupaja_logo.png
+            "$RUNNER_TEMP/logo-env/bin/gdown" 'https://drive.google.com/uc?id=1rAxHzY6I-vemjDRmW0kzVBwjh5zoLpmv' -O app/src/main/res/drawable-nodpi/yutupaja_logo.png
             python3 -c "import pathlib; assert pathlib.Path('app/src/main/res/drawable-nodpi/yutupaja_logo.png').read_bytes().startswith(bytes.fromhex('89504e470d0a1a0a'))"
-            echo '5071c7f5247fd909bd6e3c5918751006a58299072f5ac4b3fd81944dc4368a06  app/src/main/res/drawable-nodpi/yutupaja_logo.png' | sha256sum -c -
+            echo '99df66fe0ad6812f04a9b8b83a93aa2613d5a8727a4c711d7bc918667bc762bd  app/src/main/res/drawable-nodpi/yutupaja_logo.png' | sha256sum -c -
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
             git add app/src/main/res/drawable-nodpi/yutupaja_logo.png
@@ -43,9 +43,11 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           root = Path('app/src/main/res/drawable')
-          xml = '<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/yutupaja_logo" android:inset="0dp" />\n'
+          import shutil
+          logo = Path('app/src/main/res/drawable-nodpi/yutupaja_logo.png')
           for p in [root / 'ic_flow_logo.xml', root / 'ic_splash_logo.xml', *root.glob('splash_icon_*.xml')]:
-              p.write_text(xml)
+              p.unlink()
+              shutil.copyfile(logo, logo.parent / (p.stem + '.png'))
           PY
       - uses: actions/setup-java@v4
         with:
@@ -63,6 +65,6 @@ jobs:
           ./gradlew :app:assembleGithubDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: YutupAja-Beta6-debug
+          name: YutupAja-Beta7-debug
           path: app/build/outputs/apk/github/debug/*.apk
           if-no-files-found: error
