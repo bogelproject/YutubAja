@@ -158,7 +158,7 @@ internal class HomeFeedLoader(
                     // A refresh restarts the discovery tree at its roots (broad pass);
                     // load-more regenerations then dig deeper per cluster.
                     FlowNeuroEngine.allowLive(laneYield.liveStrength())
-                    FlowNeuroEngine.backfillLivePlays(recentPlays)
+                    FlowNeuroEngine.backfillLivePlays { recentPlays().take(50) }
                     FlowNeuroEngine.syncLengthBand(recentLengths)
                     val laneMix = laneYield.mix()
                     val (firstSearches, firstSeeds) = laneMix.fetches(firstRound.queryCount, firstRound.seedsAsked)
@@ -184,7 +184,18 @@ internal class HomeFeedLoader(
 
                     // ── Wave 1: first queries + related lanes (see HomeFirstRound); subscriptions come from the store ──
                     val wave1QueryCount = session.discoveryQueries.size.coerceAtMost(firstSearches)
-                    val wave1Queries = (session.discoveryQueries.shuffled().take(wave1QueryCount) + regionalDiscoveryQueries(region).shuffled()).distinct()
+                    val personalQueries = session.discoveryQueries.shuffled().take(wave1QueryCount)
+                    val wave1Queries = (personalQueries + regionalDiscoveryQueries(region).shuffled().take(5)).distinct()
+                    val shortsQueries = (personalQueries.take(3) + regionalDiscoveryQueries(region).shuffled().take(2)).map { "$it #shorts" }.distinct()
+                    val shortsDiscovery = async {
+                        supervisorScope {
+                            shortsQueries.map { query -> async {
+                                try { withTimeoutOrNull(HOME_SEARCH_TIMEOUT_MS) { repository.searchVideoPage(query).getOrNull()?.first.orEmpty() }.orEmpty() }
+                                catch (e: CancellationException) { throw e }
+                                catch (e: Exception) { emptyList() }
+                            } }.awaitAll().flatten()
+                        }
+                    }
                     session.currentQueryIndex = wave1QueryCount
 
                     val results =
@@ -277,7 +288,7 @@ internal class HomeFeedLoader(
                             runCatching { subscriptionFeedRepository.observeFeed().first() }.getOrDefault(emptyList())
                         }
                     val feedShorts =
-                        (storedFeed.storedSubscriptionReels(now) + rawDiscovery.extractShorts())
+                        (storedFeed.storedSubscriptionReels(now) + rawDiscovery.extractShorts() + shortsDiscovery.await().extractShorts())
                             .distinctBy { it.id }
                             .filterWatched(session.watchedShortIds.value)
                             .filterRecentHomeSuggestion(now)
@@ -524,8 +535,8 @@ internal class HomeFeedLoader(
      */
     private fun regionalDiscoveryQueries(region: String): List<String> {
         val country = java.util.Locale("", region).getDisplayCountry(java.util.Locale.ENGLISH)
-        return if (region == "ID") listOf("video populer Indonesia", "musik Indonesia terbaru", "teknologi Indonesia", "sains edukasi", "kuliner dan wisata Indonesia")
-        else listOf("popular videos $country", "new music $country", "technology $country", "science education", "food and travel $country")
+        return if (region == "ID") listOf("video populer Indonesia", "musik Indonesia terbaru", "teknologi Indonesia", "sains edukasi", "kuliner dan wisata Indonesia", "game Indonesia terbaru", "otomotif Indonesia", "film dan budaya Indonesia", "olahraga Indonesia", "tutorial kreatif Indonesia")
+        else listOf("popular videos $country", "new music $country", "technology $country", "science education", "food and travel $country", "gaming $country", "sports $country", "creative tutorials", "culture $country")
     }
 
     private suspend fun settleWithoutFeed() {
@@ -534,9 +545,9 @@ internal class HomeFeedLoader(
             val groups = supervisorScope {
                 (session.discoveryQueries.shuffled().take(5) + regionalDiscoveryQueries(region).shuffled()).distinct().map { query ->
                     async {
-                        withTimeoutOrNull(15_000L) {
-                            repository.searchVideoPage(query).getOrNull()?.first.orEmpty()
-                        }.orEmpty()
+                        try {
+                            withTimeoutOrNull(15_000L) { repository.searchVideoPage(query).getOrNull()?.first.orEmpty() }.orEmpty()
+                        } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
                     }
                 }.awaitAll()
             }
