@@ -289,9 +289,10 @@ internal class HomeFeedLoader(
                             FlowNeuroEngine
                                 .rank(feedShorts, userSubs)
                                 .recentlyShownLast { NeuroScoring.isRecentlySeen(brain.feedHistory[it], now) }
-                        rankedShorts = ranked
+                        val previousShortIds = uiState.value.shorts.map { it.id }.toSet()
+                        rankedShorts = if (forceRefresh) ranked.shuffled().sortedBy { it.id in previousShortIds } else ranked
                         // Held with the feed it belongs to, so a held feed moves the grid once.
-                        if (session.cachedOnScreenIds == null) uiState.update { state -> state.copy(shorts = ranked) }
+                        if (session.cachedOnScreenIds == null) uiState.update { state -> state.copy(shorts = rankedShorts ?: ranked) }
                     }
 
                     val watched = session.watchedVideoIds.value
@@ -453,7 +454,7 @@ internal class HomeFeedLoader(
                         if (holdBack) {
                             settled.copy(pendingFeed = HomePendingFeed(visibleFeed, rankedShorts ?: state.shorts, origins))
                         } else {
-                            settled.copy(videos = visibleFeed, origins = origins)
+                            settled.copy(videos = visibleFeed, shorts = rankedShorts ?: state.shorts, origins = origins)
                         }
                     }
                     HomeFeedCache.update(visibleFeed, rankedShorts ?: uiState.value.shorts)
@@ -528,10 +529,10 @@ internal class HomeFeedLoader(
     }
 
     private suspend fun settleWithoutFeed() {
-        if (uiState.value.videos.isEmpty() && NetworkState.isOnline(appContext)) {
+        if (NetworkState.isOnline(appContext)) {
             val region = playerPreferences.trendingRegion.first()
             val groups = supervisorScope {
-                regionalDiscoveryQueries(region).map { query ->
+                (session.discoveryQueries.shuffled().take(5) + regionalDiscoveryQueries(region).shuffled()).distinct().map { query ->
                     async {
                         withTimeoutOrNull(15_000L) {
                             repository.searchVideoPage(query).getOrNull()?.first.orEmpty()
@@ -542,8 +543,10 @@ internal class HomeFeedLoader(
             val fallback = (0 until (groups.maxOfOrNull { it.size } ?: 0))
                 .flatMap { index -> groups.mapNotNull { it.getOrNull(index) } }
                 .filterWatched(session.watchedVideoIds.value).distinctBy { it.id }
+                .filterNot(session.feedExclusions()::hidesFromRecommendations)
+                .shuffled().sortedBy { it.id in uiState.value.videos.map { v -> v.id }.toSet() }
             if (fallback.isNotEmpty()) {
-                uiState.update { it.copy(videos = fallback, isLoading = false, isRefreshing = false, error = null, hasMorePages = false, isFlowFeed = true, lastRefreshTime = System.currentTimeMillis()) }
+                uiState.update { it.copy(videos = fallback, isLoading = false, isRefreshing = false, error = null, hasMorePages = true, isFlowFeed = true, lastRefreshTime = System.currentTimeMillis()) }
                 HomeFeedCache.update(fallback, uiState.value.shorts)
                 return
             }
@@ -551,6 +554,6 @@ internal class HomeFeedLoader(
         session.cachedOnScreenIds = null
         val error = appContext.getString(R.string.error_failed_to_load_feed)
         val settled = uiState.updateAndGet { it.settledWithoutFeed(error) }
-        if (settled.error == null) onRefreshFailed()
+        if (settled.error == null && settled.videos.isEmpty()) onRefreshFailed()
     }
 }
