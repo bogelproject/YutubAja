@@ -22,22 +22,20 @@ jobs:
           git clone --branch main --single-branch "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$RUNNER_TEMP/repo"
           cp -a "$RUNNER_TEMP/repo/." "$GITHUB_WORKSPACE/"
       - name: Install original YutupAja logo
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p app/src/main/res/drawable-nodpi
-          if [ ! -s app/src/main/res/drawable-nodpi/yutupaja_logo.png ] || [ "$(sha256sum app/src/main/res/drawable-nodpi/yutupaja_logo.png | cut -d ' ' -f1)" != "99df66fe0ad6812f04a9b8b83a93aa2613d5a8727a4c711d7bc918667bc762bd" ]; then
-            python3 -m venv "$RUNNER_TEMP/logo-env"
-            "$RUNNER_TEMP/logo-env/bin/pip" install gdown==5.2.0
-            "$RUNNER_TEMP/logo-env/bin/gdown" 'https://drive.google.com/uc?id=1rAxHzY6I-vemjDRmW0kzVBwjh5zoLpmv' -O app/src/main/res/drawable-nodpi/yutupaja_logo.png
-            python3 -c "import pathlib; assert pathlib.Path('app/src/main/res/drawable-nodpi/yutupaja_logo.png').read_bytes().startswith(bytes.fromhex('89504e470d0a1a0a'))"
-            echo '99df66fe0ad6812f04a9b8b83a93aa2613d5a8727a4c711d7bc918667bc762bd  app/src/main/res/drawable-nodpi/yutupaja_logo.png' | sha256sum -c -
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git add app/src/main/res/drawable-nodpi/yutupaja_logo.png
-            git commit -m "Add original YutupAja logo asset"
-            git push origin HEAD:main
-          fi
+          python3 -m venv "$RUNNER_TEMP/logo-env"
+          "$RUNNER_TEMP/logo-env/bin/pip" install gdown==5.2.0 Pillow
+          "$RUNNER_TEMP/logo-env/bin/gdown" 'https://drive.google.com/uc?id=1rAxHzY6I-vemjDRmW0kzVBwjh5zoLpmv' -O "$RUNNER_TEMP/logo-original"
+          "$RUNNER_TEMP/logo-env/bin/python" - <<'PY'
+          import os
+          from PIL import Image, ImageOps
+          with Image.open(os.path.join(os.environ['RUNNER_TEMP'], 'logo-original')) as source:
+              print('Detected image:', source.format, source.size)
+              image = ImageOps.exif_transpose(source).convert('RGBA')
+              image.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
+              image.save('app/src/main/res/drawable-nodpi/yutupaja_logo.png', format='PNG')
+          PY
       - name: Unify splash and legacy brand resources
         run: |
           python3 - <<'PY'
@@ -46,7 +44,7 @@ jobs:
           import shutil
           logo = Path('app/src/main/res/drawable-nodpi/yutupaja_logo.png')
           for p in [root / 'ic_flow_logo.xml', root / 'ic_splash_logo.xml', *root.glob('splash_icon_*.xml')]:
-              p.unlink()
+              p.unlink(missing_ok=True)
               shutil.copyfile(logo, logo.parent / (p.stem + '.png'))
           PY
       - uses: actions/setup-java@v4
