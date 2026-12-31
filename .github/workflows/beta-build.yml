@@ -26,11 +26,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p app/src/main/res/drawable-nodpi
-          if [ ! -s app/src/main/res/drawable-nodpi/yutupaja_logo.png ]; then
+          if [ ! -s app/src/main/res/drawable-nodpi/yutupaja_logo.png ] || [ "$(sha256sum app/src/main/res/drawable-nodpi/yutupaja_logo.png | cut -d ' ' -f1)" != "5071c7f5247fd909bd6e3c5918751006a58299072f5ac4b3fd81944dc4368a06" ]; then
             python3 -m venv "$RUNNER_TEMP/logo-env"
             "$RUNNER_TEMP/logo-env/bin/pip" install gdown==5.2.0
-            "$RUNNER_TEMP/logo-env/bin/gdown" 'https://drive.google.com/uc?id=1U22R4-nYbo3NdH0gNACMokjNUqqY2hmq' -O app/src/main/res/drawable-nodpi/yutupaja_logo.png
+            "$RUNNER_TEMP/logo-env/bin/gdown" 'https://drive.google.com/uc?id=1-GRbZ7p_YapBYA2ep6wtxO5ug8ylxYg6' -O app/src/main/res/drawable-nodpi/yutupaja_logo.png
             python3 -c "import pathlib; assert pathlib.Path('app/src/main/res/drawable-nodpi/yutupaja_logo.png').read_bytes().startswith(bytes.fromhex('89504e470d0a1a0a'))"
+            echo '5071c7f5247fd909bd6e3c5918751006a58299072f5ac4b3fd81944dc4368a06  app/src/main/res/drawable-nodpi/yutupaja_logo.png' | sha256sum -c -
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
             git add app/src/main/res/drawable-nodpi/yutupaja_logo.png
@@ -53,6 +54,6 @@ jobs:
           ./gradlew :app:assembleGithubDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: YutupAja-Beta4-debug
+          name: YutupAja-Beta5-debug
           path: app/build/outputs/apk/github/debug/*.apk
           if-no-files-found: error
